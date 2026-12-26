@@ -1,0 +1,106 @@
+/*
+ * Sidd Macropad: ZMK keymap (UNTESTED, check the TODOs)
+ * Board: nice!nano v2   Layers (ZMK counts from 0): 0 Spotify, 1 CAD (Fusion 360), 2 Excel
+ * LED blink count = layer number as you count it (1, 2, 3), see src/layer_blink.c.
+ *
+ * Key positions follow the Shield Wizard layout, and the wiring it generated:
+ *   position 0 (left)         = mode switch    -> pin D3
+ *   position 1, 2, 3 (row)    = task 1, 2, 3   -> pins D6, D5, D4
+ *   position 4 (lower centre) = dial press     -> pin D2
+ *   dial A / B                                 -> pins D7 / D8
+ *
+ * Windows shortcuts shown. On macOS swap LC(...) for LG(...).
+ */
+
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/pointing.h>
+
+/ {
+    behaviors {
+        // Encoder -> mouse scroll. Two params: clockwise, counter-clockwise.
+        // TODO: &msc scrolls while "held". If one detent scrolls too little,
+        // raise tap-ms, or raise ZMK_POINTING_DEFAULT_SCRL_VAL.
+        rot_scroll: rot_scroll {
+            compatible = "zmk,behavior-sensor-rotate-var";
+            #sensor-binding-cells = <2>;
+            bindings = <&msc>, <&msc>;
+            tap-ms = <20>;
+        };
+
+        // EXPERIMENTAL orbit: each dial click does a tiny "Shift + middle-mouse
+        // drag" (hold Shift, hold middle button, nudge the mouse sideways, let go).
+        // TODO: tune the MOVE_X number (size of each orbit step) and wait-ms/tap-ms.
+        // CAVEAT: the pointer really moves, so turning one way for a long time
+        // makes the cursor drift across the screen. Turning back undoes the drift.
+        orbit_cw: orbit_cw {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <5>;
+            tap-ms = <10>;
+            bindings =
+                <&macro_press &kp LSHIFT &mkp MCLK>,
+                <&macro_tap &mmv MOVE_X(300)>,
+                <&macro_release &mkp MCLK &kp LSHIFT>;
+        };
+
+        orbit_ccw: orbit_ccw {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <5>;
+            tap-ms = <10>;
+            bindings =
+                <&macro_press &kp LSHIFT &mkp MCLK>,
+                <&macro_tap &mmv MOVE_X(-300)>,
+                <&macro_release &mkp MCLK &kp LSHIFT>;
+        };
+
+        rot_orbit: rot_orbit {
+            compatible = "zmk,behavior-sensor-rotate";
+            #sensor-binding-cells = <0>;
+            bindings = <&orbit_cw>, <&orbit_ccw>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        // ---------- Layer 1 (index 0): Spotify ----------
+        spotify {
+            display-name = "Spotify";
+            bindings = <
+            //  mode switch  task 1      task 2    task 3       dial press
+                &to 1        &kp C_PREV  &kp C_PP  &kp C_NEXT   &kp C_MUTE
+            >;
+            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
+        };
+
+        // ---------- Layer 2 (index 1): CAD / Fusion 360 ----------
+        cad {
+            display-name = "Fusion";
+            bindings = <
+            //  mode switch  task 1      task 2     task 3     dial press
+            //               undo        redo       recenter   recenter
+                &to 2        &kp LC(Z)   &kp LC(Y)  &kp F6     &kp F6
+            >;
+            // Dial = orbit the view left/right (experimental, see rot_orbit above).
+            // Fallback if orbit misbehaves: use <&rot_scroll SCRL_UP SCRL_DOWN> (zoom).
+            // TODO: confirm F6 (Fit) is the "recenter" you want in Fusion.
+            sensor-bindings = <&rot_orbit>;
+        };
+
+        // ---------- Layer 3 (index 2): Excel ----------
+        excel {
+            display-name = "Excel";
+            bindings = <
+            //  mode switch  task 1      task 2     task 3       dial press
+            //               undo        redo       clear        recenter
+                &to 0        &kp LC(Z)   &kp LC(Y)  &kp DELETE   &kp LC(BSPC)
+            >;
+            // Pan left/right. Swap SCRL_RIGHT / SCRL_LEFT if it feels backwards.
+            // TODO: Ctrl+Backspace jumps the view back to the active cell. That is
+            // my guess for "recenter" in Excel, so tell me if you meant something else.
+            sensor-bindings = <&rot_scroll SCRL_RIGHT SCRL_LEFT>;
+        };
+    };
+};
